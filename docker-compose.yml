@@ -1,0 +1,26 @@
+# Networkchart containerized.
+#
+# Raw packet capture requires host networking + NET_ADMIN + NET_RAW. This
+# container is NOT isolated from your LAN - it sees every packet your host
+# sees. Only run on a machine you control.
+#
+# Linux host:  docker compose up
+# macOS/Windows: use a Linux VM (Multipass, UTM, Hyper-V, WSL2) and run
+#                docker compose there. Docker Desktop's VM does NOT expose
+#                the physical network interface to containers.
+services:
+  networkchart:
+    build: .
+    image: networkchart:latest
+    container_name: networkchart
+    network_mode: host
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    # Pass an interface with IFACE env var, e.g.
+    #   IFACE=eth0 docker compose up
+    # Defaults to auto-select (first wireless, then wired).
+    command: >
+      --host 0.0.0.0 --port 8088
+      ${IFACE:+-i ${IFACE}}
+    restart: unless-stopped

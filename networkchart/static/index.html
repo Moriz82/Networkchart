@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Networkchart</title>
+<link rel="stylesheet" href="/static/app.css?v=3">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark"></span>
+    <span class="brand-name">NETWORKCHART</span>
+    <span class="brand-version">v0.2</span>
+  </div>
+  <nav class="tabs">
+    <button class="tab active" data-tab="dashboard">dashboard</button>
+    <button class="tab" data-tab="hosts">hosts</button>
+    <button class="tab" data-tab="activity">activity</button>
+  </nav>
+  <div class="status" id="status">
+    <span class="status-dot" id="status-dot"></span>
+    <span class="status-text" id="status-text">connecting...</span>
+  </div>
+  <div class="controls">
+    <select id="interface-select" class="control"></select>
+    <input id="filter-input" class="control filter" type="text" placeholder="bpf filter">
+    <label class="check"><input type="checkbox" id="monitor-toggle"> mon</label>
+    <button id="apply-btn" class="control btn" type="button">apply</button>
+    <button id="pause-btn" class="control btn" type="button">pause</button>
+  </div>
+</header>
+
+<div id="monitor-banner" class="banner banner-warn hidden">
+  <strong>monitor mode active</strong> &nbsp;-&nbsp; only sniff networks you own or are authorized to monitor
+</div>
+
+<!-- ============= DASHBOARD ============= -->
+<main class="grid view" id="view-dashboard">
+  <section class="cards">
+    <div class="card stat">
+      <div class="stat-label">total bytes (window)</div>
+      <div class="stat-value" id="stat-bytes">0</div>
+      <div class="stat-sub" id="stat-bytes-sub">0 B</div>
+    </div>
+    <div class="card stat">
+      <div class="stat-label">total packets (window)</div>
+      <div class="stat-value" id="stat-packets">0</div>
+      <div class="stat-sub" id="stat-packets-sub">over 0 s</div>
+    </div>
+    <div class="card stat">
+      <div class="stat-label">current rate</div>
+      <div class="stat-value" id="stat-rate">0</div>
+      <div class="stat-sub" id="stat-rate-sub">bps</div>
+    </div>
+    <div class="card stat">
+      <div class="stat-label">hosts seen</div>
+      <div class="stat-value" id="stat-hosts">0</div>
+      <div class="stat-sub" id="stat-iface">—</div>
+    </div>
+  </section>
+
+  <section class="card wide">
+    <header class="card-header">
+      <h2>throughput</h2>
+      <div class="seg">
+        <button class="seg-btn active" data-metric="bytes">bytes/sec</button>
+        <button class="seg-btn" data-metric="packets">packets/sec</button>
+      </div>
+    </header>
+    <div class="chart-wrap"><canvas id="throughput-chart"></canvas></div>
+  </section>
+
+  <section class="card half">
+    <header class="card-header"><h2>top talkers</h2><span class="hint">source ip</span></header>
+    <div class="chart-wrap"><canvas id="talkers-chart"></canvas></div>
+  </section>
+
+  <section class="card half">
+    <header class="card-header"><h2>top destinations</h2><span class="hint">dest ip</span></header>
+    <div class="chart-wrap"><canvas id="destinations-chart"></canvas></div>
+  </section>
+
+  <section class="card half">
+    <header class="card-header"><h2>protocols</h2><span class="hint">l4 / l3</span></header>
+    <div class="chart-wrap"><canvas id="protocols-chart"></canvas></div>
+  </section>
+
+  <section class="card half">
+    <header class="card-header"><h2>top services</h2><span class="hint">dest port</span></header>
+    <div class="chart-wrap"><canvas id="services-chart"></canvas></div>
+  </section>
+</main>
+
+<!-- ============= HOSTS ============= -->
+<main class="grid view hidden" id="view-hosts">
+  <section class="card wide">
+    <header class="card-header">
+      <h2>hosts</h2>
+      <div class="row-actions">
+        <span class="hint" id="hosts-count">0 hosts</span>
+        <button class="control btn small" id="sweep-btn" type="button">scan lan</button>
+      </div>
+    </header>
+    <div class="table-wrap">
+      <table class="data-table" id="hosts-table">
+        <thead>
+          <tr>
+            <th>ip</th>
+            <th>mac</th>
+            <th>vendor</th>
+            <th>name</th>
+            <th class="num">sent</th>
+            <th class="num">received</th>
+            <th class="num">first seen</th>
+            <th class="num">last seen</th>
+          </tr>
+        </thead>
+        <tbody id="hosts-tbody"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<!-- ============= HOST DRILLDOWN ============= -->
+<main class="grid view hidden" id="view-host-detail">
+  <section class="card wide">
+    <header class="card-header">
+      <h2 id="hd-title">host detail</h2>
+      <div class="row-actions">
+        <span id="hd-alert-badge" class="alert-badge hidden">0 alerts</span>
+        <button class="control btn small" id="hd-back" type="button">&larr; back to hosts</button>
+      </div>
+    </header>
+    <div class="hd-meta" id="hd-meta"></div>
+  </section>
+  <section class="card wide">
+    <header class="card-header"><h2>throughput (window)</h2><span class="hint">scoped to this host</span></header>
+    <div class="chart-wrap"><canvas id="hd-throughput-chart"></canvas></div>
+  </section>
+  <section class="card half">
+    <header class="card-header"><h2>top peers</h2><span class="hint">lifetime</span></header>
+    <div class="chart-wrap"><canvas id="hd-peers-chart"></canvas></div>
+  </section>
+  <section class="card half">
+    <header class="card-header"><h2>protocols + services</h2><span class="hint">lifetime</span></header>
+    <div class="chart-wrap"><canvas id="hd-services-chart"></canvas></div>
+  </section>
+  <section class="card wide" id="hd-alerts-card" style="display:none;">
+    <header class="card-header"><h2>alerts</h2><span class="hint">flagged categories</span></header>
+    <div class="log" id="hd-alerts-log"></div>
+  </section>
+  <section class="card half">
+    <header class="card-header"><h2>this host's dns</h2><span class="hint">live, noise filtered</span></header>
+    <div class="log" id="hd-dns-log"></div>
+  </section>
+  <section class="card half">
+    <header class="card-header"><h2>this host's tls sni</h2><span class="hint">https handshakes</span></header>
+    <div class="log" id="hd-sni-log"></div>
+  </section>
+  <section class="card wide">
+    <header class="card-header"><h2>this host's http</h2><span class="hint">plaintext requests</span></header>
+    <div class="log" id="hd-http-log"></div>
+  </section>
+</main>
+
+<!-- ============= ACTIVITY ============= -->
+<main class="grid view hidden" id="view-activity">
+  <section class="card wide">
+    <header class="card-header">
+      <h2>filters</h2>
+      <div class="row-actions">
+        <select id="activity-host" class="control"><option value="">all hosts</option></select>
+        <label class="check"><input type="checkbox" id="activity-noise"> include noise</label>
+        <span id="activity-alert-badge" class="alert-badge hidden">0 alerts</span>
+      </div>
+    </header>
+  </section>
+  <section class="card wide" id="activity-alerts-card" style="display:none;">
+    <header class="card-header"><h2>alerts</h2><span class="hint">flagged DNS / SNI</span></header>
+    <div class="log" id="activity-alerts-log"></div>
+  </section>
+  <section class="card wide">
+    <header class="card-header">
+      <h2>top domains</h2><span class="hint">dns + sni rollup</span>
+    </header>
+    <div class="chart-wrap"><canvas id="domains-chart"></canvas></div>
+  </section>
+  <section class="card half">
+    <header class="card-header"><h2>recent dns queries</h2><span class="hint">most recent first</span></header>
+    <div class="log" id="dns-log"></div>
+  </section>
+  <section class="card half">
+    <header class="card-header"><h2>tls sni</h2><span class="hint">https handshakes</span></header>
+    <div class="log" id="sni-log"></div>
+  </section>
+  <section class="card wide">
+    <header class="card-header"><h2>http requests</h2><span class="hint">plaintext only</span></header>
+    <div class="log" id="http-log"></div>
+  </section>
+</main>
+
+<footer class="bottombar">
+  <span id="footer-text">waiting for first sample...</span>
+</footer>
+
+<script src="/static/chart.umd.js"></script>
+<script src="/static/app.js?v=3"></script>
+</body>
+</html>
